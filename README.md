@@ -29,14 +29,12 @@ quest:       build things that are actually useful
 
 </div>
 
-| | Item | Lore |
-|:-:|---|---|
-| 🧪 | [**hackcure-datasets**](https://github.com/housseinelyatim-exe/hackcure-datasets) | Medical Q&A dataset (EN/FR/Darija) relabeled for emergency triage |
-| 🗺️ | [**city-brain-notebooks**](https://github.com/housseinelyatim-exe/city-brain-notebooks) | One notebook per public dataset behind the City Brain |
-| 🌦️ | [**intro-dev-weather-starter**](https://github.com/housseinelyatim-exe/intro-dev-weather-starter) | Weather dashboard starter for the Software Dev 101 lab (IEEE ENSI CS SBC) |
-| 🛒 | [**QuickCart-E-Commerce**](https://github.com/housseinelyatim-exe/QuickCart-E-Commerce) | JavaScript e-commerce project |
-| 📅 | [**ProjetC-SystemeDeGestionDesReservations**](https://github.com/housseinelyatim-exe/ProjetC-SystemeDeGestionDesReservations) | Reservation management system in C |
-| 👓 | [**optima-optique**](https://github.com/housseinelyatim-exe/optima-optique) | TypeScript project |
+| | Item | Lore | Enchantments |
+|:-:|---|---|---|
+| 🚑 | **Hackcure: Emergency Triage Platform**<br/><sub>Hackathon · 2026 · [dataset](https://github.com/housseinelyatim-exe/hackcure-datasets)</sub> | Patient and hospital mobile apps for Tunisian emergency departments: an LLM chatbot collects the case details, an NLP model triages it, and the patient is routed to the nearest hospital with free beds. Includes live ambulance tracking. | Expo · React Native · LLM · NLP |
+| 🏙️ | [**City Brain Convergence**](https://github.com/fromrandomimport1333/triplet-05)<br/><sub>TSYP14 Challenge · 2026</sub> | Smart-city system with three layers (Twin, City Brain, Guardian) that detects incidents such as floods, then decides and acts. Uses MQTT over TLS with HMAC-signed messages and replay checks. | Python · MQTT · Docker · Ollama |
+| 🎮 | [**IEEE ENSI SB Game**](https://github.com/housseinelyatim-exe/IEEE-ENSI-SB-GAME)<br/><sub>2026 · [Live demo](https://ieee-ensi-sb-game.vercel.app)</sub> | 3D driving world in the browser for the IEEE ENSI Student Branch, with real-time physics and a day/weather cycle | Three.js · Rapier · Vite · GSAP |
+| 🛒 | [**QuickCart**](https://github.com/housseinelyatim-exe/QuickCart-E-Commerce)<br/><sub>Apr 2026 · [Live demo](https://quick-cart-e-commerce-zeta-puce.vercel.app)</sub> | Full-stack e-commerce storefront with Clerk auth, Cloudinary images, Inngest workflows, deployed on Vercel | Next.js 15 · React 19 · MongoDB |
 
 <div align="center">
 
