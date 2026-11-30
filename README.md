@@ -22,7 +22,9 @@ quest:       build things that are actually useful
 
 <img src="assets/sec-inventory.svg" height="40"/>
 <br/><br/>
-<img src="assets/hotbar.svg" alt="Hotbar: JavaScript, TypeScript, Python, C, HTML, CSS, Git, Linux, LaTeX" width="560"/>
+<img src="assets/hotbar.svg" alt="Hotbar: Python, C#, C++, TypeScript, JavaScript, HTML, CSS, SQL, Git" width="560"/>
+<br/>
+<img src="assets/inventory.svg" alt="Skills inventory: NestJS, .NET, FastAPI, Django, Next.js, React / React Native, Express, Tailwind CSS, Three.js, AWS, Docker, Kubernetes, GitHub Actions, Prometheus, Grafana, PostgreSQL, MongoDB, Redis, RabbitMQ, GitHub, Vercel, Figma, Postman, Photoshop" width="428"/>
 <br/><br/>
 
 <img src="assets/sec-chest.svg" height="40"/>

@@ -52,6 +52,7 @@ F = {
  "'": ["..#..","..#..",".....",".....",".....",".....","....."],
  '/': ["....#","....#","...#.","..#..",".#...","#....","#...."],
  '%': ["##..#","##..#","...#.","..#..",".#...","#..##","#..##"],
+ '#': [".#.#.",".#.#.","#####",".#.#.","#####",".#.#.",".#.#."],
  '+': [".....","..#..","..#..","#####","..#..","..#..","....."],
 }
 
@@ -287,8 +288,20 @@ def load_icon(name, prefix):
     raw = re.sub(r'^\s*<svg width="48" height="48"', '<svg', raw.strip(), count=1)
     return raw
 
-ITEMS = [("js", "JAVASCRIPT"), ("ts", "TYPESCRIPT"), ("py", "PYTHON"), ("c", "C"),
-         ("html", "HTML"), ("css", "CSS"), ("git", "GIT"), ("linux", "LINUX"), ("latex", "LATEX")]
+ITEMS = [("py", "PYTHON"), ("cs", "C#"), ("cpp", "C++"), ("ts", "TYPESCRIPT"), ("js", "JAVASCRIPT"),
+         ("html", "HTML"), ("css", "CSS"), ("postgres", "SQL"), ("git", "GIT")]
+
+INVENTORY = [
+    # frameworks
+    ("nestjs", "NESTJS"), ("dotnet", ".NET"), ("fastapi", "FASTAPI"), ("django", "DJANGO"), ("nextjs", "NEXT.JS"),
+    ("react", "REACT / REACT NATIVE"), ("express", "EXPRESS"), ("tailwind", "TAILWIND CSS"), ("threejs", "THREE.JS"),
+    # cloud, devops, data
+    ("aws", "AWS"), ("docker", "DOCKER"), ("kubernetes", "KUBERNETES"), ("githubactions", "GITHUB ACTIONS"),
+    ("prometheus", "PROMETHEUS"), ("grafana", "GRAFANA"), ("postgres", "POSTGRESQL"), ("mongodb", "MONGODB"), ("redis", "REDIS"),
+    # messaging & tools
+    ("rabbitmq", "RABBITMQ"), ("github", "GITHUB"), ("vercel", "VERCEL"), ("figma", "FIGMA"), ("postman", "POSTMAN"),
+    ("ps", "PHOTOSHOP"),
+]
 
 def hotbar(level):
     slot = 44
@@ -406,10 +419,59 @@ def section(title):
     s.append('</svg>')
     return ''.join(s)
 
+
+def inventory():
+    slot = 44
+    cols, rows = 9, 3
+    pad = 16
+    gw = cols * slot
+    W = gw + 2 * pad
+    top = 44
+    H = top + rows * slot + pad
+    step = 1.6
+    period = step * len(INVENTORY)
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H+70}" width="{W}" height="{H+70}" shape-rendering="crispEdges">']
+    s.append('<style>.tt{opacity:0;animation:tt %.1fs steps(1) infinite}'
+             '@keyframes tt{0%%{opacity:1}%.3f%%{opacity:0}100%%{opacity:0}}</style>' % (period, 100 / len(INVENTORY)))
+    # panel with bevel
+    s.append(f'<rect x="2" y="0" width="{W-4}" height="{H}" fill="#000"/><rect x="0" y="2" width="{W}" height="{H-4}" fill="#000"/>'
+             f'<rect x="2" y="2" width="{W-4}" height="{H-4}" fill="#C6C6C6"/>'
+             f'<rect x="2" y="2" width="{W-6}" height="4" fill="#FFFFFF"/><rect x="2" y="2" width="4" height="{H-6}" fill="#FFFFFF"/>'
+             f'<rect x="4" y="{H-6}" width="{W-6}" height="4" fill="#555555"/><rect x="{W-6}" y="4" width="4" height="{H-6}" fill="#555555"/>')
+    s.append(text_rects("SKILLS INVENTORY", pad + 2, 16, 2.5, "#3F3F3F"))
+    for r in range(rows):
+        for c in range(cols):
+            x, y = pad + c * slot, top + r * slot
+            s.append(f'<rect x="{x}" y="{y}" width="{slot}" height="{slot}" fill="#FFFFFF"/>'
+                     f'<rect x="{x}" y="{y}" width="{slot-2}" height="{slot-2}" fill="#373737"/>'
+                     f'<rect x="{x+2}" y="{y+2}" width="{slot-4}" height="{slot-4}" fill="#8B8B8B"/>')
+    for i, (key, name) in enumerate(INVENTORY):
+        x, y = pad + (i % cols) * slot, top + (i // cols) * slot
+        s.append(f'<svg x="{x+6}" y="{y+6}" width="{slot-12}" height="{slot-12}" viewBox="0 0 256 256" shape-rendering="auto">'
+                 + re.sub(r'^<svg[^>]*>', '', load_icon(key, f"v{i}_"))[:-len('</svg>')] + '</svg>')
+    # hover highlight + tooltip cycling through items
+    for i, (key, name) in enumerate(INVENTORY):
+        x, y = pad + (i % cols) * slot, top + (i // cols) * slot
+        delay = -((period - step * i) % period)
+        tw = text_width(name, 2.5) + 20
+        tx = min(max(x + slot // 2 - tw // 2, 0), W - tw)
+        ty = y + slot + 6
+        if ty + 34 > H + 70:
+            ty = y - 40
+        tip = (f'<rect x="{x+2}" y="{y+2}" width="{slot-4}" height="{slot-4}" fill="#FFFFFF" opacity=".45"/>'
+               f'<rect x="{tx+2}" y="{ty}" width="{tw-4}" height="34" fill="#100010" opacity=".95"/>'
+               f'<rect x="{tx}" y="{ty+2}" width="{tw}" height="30" fill="#100010" opacity=".95"/>'
+               f'<rect x="{tx+4}" y="{ty+4}" width="{tw-8}" height="26" fill="none" stroke="#2D0A63" stroke-width="2"/>'
+               + mc_text(name, tx + 10, ty + 9, 2.5, "#FFFFFF", "#3F3F3F"))
+        s.append(f'<g class="tt" style="animation-delay:{delay:.1f}s">{tip}</g>')
+    s.append('</svg>')
+    return ''.join(s)
+
 level = int(os.environ.get("LEVEL", "677"))
 files = {
     "banner.svg": banner(),
     "hotbar.svg": hotbar(level),
+    "inventory.svg": inventory(),
     "advancement.svg": toast("goal", "ACHIEVEMENT GET!", f"{level} CONTRIBUTIONS THIS YEAR", PICK),
     "advancement-diamonds.svg": toast("task", "ADVANCEMENT MADE!", "DIAMONDS! SHIP A PROJECT", DIAMOND),
     "divider.svg": divider(),
