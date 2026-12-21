@@ -311,6 +311,11 @@ def launch_button(kind, label, small):
     elif kind == "linkedin":
         s.append(f'<rect x="{x}" y="{y}" width="28" height="28" fill="{NAVY}"/>'
                  + text(x + 14, y + 22, "in", 19, "bold", HI, "middle"))
+    elif kind == "website":
+        cx, cy = x + 14, y + 14
+        s.append(f'<circle cx="{cx}" cy="{cy}" r="13" fill="#008080" stroke="{DARK}" stroke-width="2"/>'
+                 f'<ellipse cx="{cx}" cy="{cy}" rx="6" ry="13" fill="none" stroke="{HI}" stroke-width="1.5"/>'
+                 f'<path d="M{cx-13} {cy}h26M{cx-11} {cy-7}h22M{cx-11} {cy+7}h22" stroke="{HI}" stroke-width="1.5"/>')
     else:
         s.append(f'<svg x="{x}" y="{y}" width="28" height="28" viewBox="0 0 256 256">{load_icon("github", "gh_")}</svg>')
     s.append(text(x + 42, 29, label, 16, "bold"))
@@ -350,6 +355,7 @@ files = {
     "btn-email.svg": launch_button("mail", "Email", "houssein.elyatim@ensi-uma.tn"),
     "btn-linkedin.svg": launch_button("linkedin", "LinkedIn", "houssein-elyatim"),
     "btn-github.svg": launch_button("github", "GitHub", "housseinelyatim-exe"),
+    "btn-website.svg": launch_button("website", "Website", "houssein.app"),
     "taskbar.svg": taskbar(),
 }
 for name, data in files.items():
