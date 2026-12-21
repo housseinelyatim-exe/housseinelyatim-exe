@@ -68,7 +68,8 @@ goal        = build things that are actually useful
 
 <br/><br/>
 
-<a href="mailto:houssein.elyatim@ensi-uma.tn"><img src="assets/btn-email.svg" alt="Email: houssein.elyatim@ensi-uma.tn" width="252"/></a> <a href="https://www.linkedin.com/in/houssein-elyatim/"><img src="assets/btn-linkedin.svg" alt="LinkedIn: houssein-elyatim" width="252"/></a> <a href="https://github.com/housseinelyatim-exe"><img src="assets/btn-github.svg" alt="GitHub: housseinelyatim-exe" width="252"/></a>
+<a href="https://houssein.app"><img src="assets/btn-website.svg" alt="Website: houssein.app" width="252"/></a> <a href="mailto:houssein.elyatim@ensi-uma.tn"><img src="assets/btn-email.svg" alt="Email: houssein.elyatim@ensi-uma.tn" width="252"/></a><br/>
+<a href="https://www.linkedin.com/in/houssein-elyatim/"><img src="assets/btn-linkedin.svg" alt="LinkedIn: houssein-elyatim" width="252"/></a> <a href="https://github.com/housseinelyatim-exe"><img src="assets/btn-github.svg" alt="GitHub: housseinelyatim-exe" width="252"/></a>
 
 <br/><br/>
 
