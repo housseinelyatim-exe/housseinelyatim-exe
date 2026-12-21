@@ -1,486 +1,358 @@
-"""Generate Minecraft-style SVG assets for the GitHub profile README."""
-import os, re, random, sys
+"""Generate the Windows 95 installer-style SVG assets for the GitHub profile README.
 
-OUT = sys.argv[1]
-ICONS = sys.argv[2]
+Usage:  python3 scripts/gen.py            (writes into assets/)
+        python3 scripts/gen.py OUT_DIR
+
+Pure standard library. Bitmaps in scripts/img/ are embedded as data URIs so the
+SVGs render on GitHub (README images cannot load external files or fonts).
+Skill logos come from scripts/icons/.
+"""
+import base64, os, re, sys
+from html import escape
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "assets")
+ICONS = os.path.join(HERE, "icons")
+IMG = os.path.join(HERE, "img")
 os.makedirs(OUT, exist_ok=True)
 
-# ---------- 5x7 pixel font ----------
-F = {
- 'A': [".###.","#...#","#...#","#####","#...#","#...#","#...#"],
- 'B': ["####.","#...#","#...#","####.","#...#","#...#","####."],
- 'C': [".####","#....","#....","#....","#....","#....",".####"],
- 'D': ["####.","#...#","#...#","#...#","#...#","#...#","####."],
- 'E': ["#####","#....","#....","####.","#....","#....","#####"],
- 'F': ["#####","#....","#....","####.","#....","#....","#...."],
- 'G': [".####","#....","#....","#..##","#...#","#...#",".####"],
- 'H': ["#...#","#...#","#...#","#####","#...#","#...#","#...#"],
- 'I': [".###.","..#..","..#..","..#..","..#..","..#..",".###."],
- 'J': ["....#","....#","....#","....#","#...#","#...#",".###."],
- 'K': ["#...#","#..#.","#.#..","##...","#.#..","#..#.","#...#"],
- 'L': ["#....","#....","#....","#....","#....","#....","#####"],
- 'M': ["#...#","##.##","#.#.#","#...#","#...#","#...#","#...#"],
- 'N': ["#...#","##..#","#.#.#","#..##","#...#","#...#","#...#"],
- 'O': [".###.","#...#","#...#","#...#","#...#","#...#",".###."],
- 'P': ["####.","#...#","#...#","####.","#....","#....","#...."],
- 'Q': [".###.","#...#","#...#","#...#","#.#.#","#..#.",".##.#"],
- 'R': ["####.","#...#","#...#","####.","#.#..","#..#.","#...#"],
- 'S': [".####","#....","#....",".###.","....#","....#","####."],
- 'T': ["#####","..#..","..#..","..#..","..#..","..#..","..#.."],
- 'U': ["#...#","#...#","#...#","#...#","#...#","#...#",".###."],
- 'V': ["#...#","#...#","#...#","#...#","#...#",".#.#.","..#.."],
- 'W': ["#...#","#...#","#...#","#...#","#.#.#","##.##","#...#"],
- 'X': ["#...#","#...#",".#.#.","..#..",".#.#.","#...#","#...#"],
- 'Y': ["#...#","#...#",".#.#.","..#..","..#..","..#..","..#.."],
- 'Z': ["#####","....#","...#.","..#..",".#...","#....","#####"],
- '0': [".###.","#...#","#..##","#.#.#","##..#","#...#",".###."],
- '1': ["..#..",".##..","..#..","..#..","..#..","..#..","#####"],
- '2': [".###.","#...#","....#","..##.",".#...","#....","#####"],
- '3': [".###.","#...#","....#","..##.","....#","#...#",".###."],
- '4': ["...#.","..##.",".#.#.","#..#.","#####","...#.","...#."],
- '5': ["#####","#....","####.","....#","....#","#...#",".###."],
- '6': ["..##.",".#...","#....","####.","#...#","#...#",".###."],
- '7': ["#####","#...#","....#","...#.","..#..","..#..","..#.."],
- '8': [".###.","#...#","#...#",".###.","#...#","#...#",".###."],
- '9': [".###.","#...#","#...#",".####","....#","...#.",".##.."],
- ' ': ["....."]*7,
- '!': ["..#..","..#..","..#..","..#..","..#..",".....","..#.."],
- '-': [".....",".....",".....",".###.",".....",".....","....."],
- '.': [".....",".....",".....",".....",".....",".....","..#.."],
- ',': [".....",".....",".....",".....",".....","..#..",".#..."],
- ':': [".....","..#..",".....",".....",".....","..#..","....."],
- "'": ["..#..","..#..",".....",".....",".....",".....","....."],
- '/': ["....#","....#","...#.","..#..",".#...","#....","#...."],
- '%': ["##..#","##..#","...#.","..#..",".#...","#..##","#..##"],
- '#': [".#.#.",".#.#.","#####",".#.#.","#####",".#.#.",".#.#."],
- '+': [".....","..#..","..#..","#####","..#..","..#..","....."],
-}
+# ---------- palette (from the portfolio's DESIGN.md) ----------
+TEAL, FACE, LIGHT, HI, SHADOW, DARK = "#008080", "#c0c0c0", "#dfdfdf", "#ffffff", "#808080", "#0a0a0a"
+NAVY, NAVY_HI, FOLDER, INK2 = "#000080", "#1a3fb0", "#ffd34d", "#2b2b2b"
+# Arial and Liberation Sans share metrics, so local renders match GitHub's.
+SANS = "Arial, Helvetica, 'Liberation Sans', sans-serif"
+W = 840  # every wide asset is 840 wide, about a GitHub README column
 
-def text_width(s, px):
-    return len(s) * 6 * px - px
 
-def text_rects(s, x, y, px, color):
-    out = []
-    for ci, ch in enumerate(s.upper()):
-        g = F.get(ch, F[' '])
-        for r, row in enumerate(g):
-            c = 0
-            while c < 5:
-                if row[c] == '#':
-                    s0 = c
-                    while c < 5 and row[c] == '#':
-                        c += 1
-                    out.append(f'<rect x="{x + (ci*6 + s0)*px}" y="{y + r*px}" width="{(c-s0)*px}" height="{px}"/>')
-                else:
-                    c += 1
-    return f'<g fill="{color}">' + ''.join(out) + '</g>'
+def data_uri(name):
+    raw = open(os.path.join(IMG, name), "rb").read()
+    return "data:image/png;base64," + base64.b64encode(raw).decode()
 
-def mc_text(s, x, y, px, color="#FFFFFF", shadow="#3F3F3F"):
-    """Minecraft-style text: drop shadow offset by one pixel."""
-    return text_rects(s, x + px, y + px, px, shadow) + text_rects(s, x, y, px, color)
 
-def bitmap(rows, x, y, px, palette):
-    out = []
-    for r, row in enumerate(rows):
-        for c, ch in enumerate(row):
-            if ch in palette:
-                out.append(f'<rect x="{x+c*px}" y="{y+r*px}" width="{px}" height="{px}" fill="{palette[ch]}"/>')
-    return ''.join(out)
+BANNER, AVATAR, FAVICON = data_uri("banner.png"), data_uri("avatar.png"), data_uri("favicon.png")
 
-# ---------- block textures (16x16 at 2px -> 32px blocks) ----------
-rnd = random.Random(7)
 
-def texture(pid, fn, size=32, px=4):
-    n = size // px
-    cells = []
-    for r in range(n):
-        for c in range(n):
-            cells.append(f'<rect x="{c*px}" y="{r*px}" width="{px}" height="{px}" fill="{fn(r, c, n)}"/>')
-    return f'<pattern id="{pid}" width="{size}" height="{size}" patternUnits="userSpaceOnUse">{"".join(cells)}</pattern>'
+def svg_open(w, h):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+            f'viewBox="0 0 {w} {h}" width="{w}" height="{h}" font-family="{SANS}">'
+            f'<defs><linearGradient id="tb" x1="0" x2="1"><stop offset="0" stop-color="{NAVY}"/>'
+            f'<stop offset="1" stop-color="{NAVY_HI}"/></linearGradient></defs>')
 
-def pick(opts):
-    return rnd.choice(opts)
 
-DIRT = ["#866043", "#79553A", "#966C4A", "#6C4A30", "#8B6446"]
-GRASS = ["#5D9C35", "#6AAE3A", "#4F8A2B", "#79C04A", "#5A9632"]
-STONE = ["#7F7F7F", "#747474", "#8A8A8A", "#6B6B6B", "#7A7A7A"]
+def text(x, y, s, size=15, weight="normal", fill=DARK, anchor="start"):
+    return (f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" fill="{fill}" '
+            f'text-anchor="{anchor}">{escape(s)}</text>')
 
-def grass_fn(r, c, n):
-    edge = 2 + (rnd.random() < 0.5)
-    if r < edge:
-        return pick(GRASS)
-    if r == edge and rnd.random() < 0.4:
-        return pick(GRASS)
-    return pick(DIRT)
 
-def dirt_fn(r, c, n):
-    return pick(DIRT)
+def image(x, y, w, h, uri, pixelated=False):
+    style = ' style="image-rendering:pixelated"' if pixelated else ""
+    return f'<image x="{x}" y="{y}" width="{w}" height="{h}" href="{uri}" xlink:href="{uri}"{style}/>'
 
-def stone_fn(r, c, n):
-    return pick(STONE)
 
-ORE_SPOTS = {(1, 1), (1, 2), (2, 1), (2, 2), (4, 5), (5, 5), (5, 6), (4, 6), (5, 1), (6, 1), (6, 2), (1, 5), (2, 5)}
-def ore_fn(colors):
-    def f(r, c, n):
-        if (r, c) in ORE_SPOTS:
-            return pick(colors)
-        return pick(STONE)
-    return f
+def banner_column(x, y, h):
+    """The dithered banner, bottom-aligned so the avatar in it always shows."""
+    return (f'<svg x="{x}" y="{y}" width="96" height="{h}" viewBox="0 {360-h} 96 {h}">'
+            + image(0, 0, 96, 360, BANNER) + '</svg>')
 
-def log_fn(r, c, n):
-    return pick(["#6B5132", "#5A4329", "#735737", "#4E3A23"]) if c % 3 else "#3F2E1B"
 
-def leaves_fn(r, c, n):
-    v = rnd.random()
-    if v < 0.12:
-        return "#2E5A16"
-    return pick(["#3F7F22", "#4A8C2A", "#38721E", "#559A30"])
+# ---------- Win95 bevels: four 1-unit lines, square corners ----------
+def raised(x, y, w, h, u=2, face=FACE):
+    return (f'<g shape-rendering="crispEdges"><rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{DARK}"/>'
+            f'<rect x="{x}" y="{y}" width="{w-u}" height="{h-u}" fill="{HI}"/>'
+            f'<rect x="{x+u}" y="{y+u}" width="{w-2*u}" height="{h-2*u}" fill="{SHADOW}"/>'
+            f'<rect x="{x+u}" y="{y+u}" width="{w-3*u}" height="{h-3*u}" fill="{LIGHT}"/>'
+            f'<rect x="{x+2*u}" y="{y+2*u}" width="{w-4*u}" height="{h-4*u}" fill="{face}"/></g>')
 
-DEFS = ''.join([
-    texture("grass", grass_fn), texture("dirt", dirt_fn), texture("stone", stone_fn),
-    texture("diamond", ore_fn(["#5DECF5", "#2FC4CF", "#A1FBE8"])),
-    texture("gold", ore_fn(["#FCEE4B", "#E5C02B"])),
-    texture("emerald", ore_fn(["#17DD62", "#0F9C45"])),
-    texture("redstone", ore_fn(["#FF0000", "#AA0000"])),
-    texture("log", log_fn), texture("leaves", leaves_fn),
-])
 
-def block(x, y, kind, size=32):
-    return f'<rect x="{x}" y="{y}" width="{size}" height="{size}" fill="url(#{kind})"/>'
+def sunken(x, y, w, h, u=2, face=HI):
+    return (f'<g shape-rendering="crispEdges"><rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{HI}"/>'
+            f'<rect x="{x}" y="{y}" width="{w-u}" height="{h-u}" fill="{SHADOW}"/>'
+            f'<rect x="{x+u}" y="{y+u}" width="{w-2*u}" height="{h-2*u}" fill="{LIGHT}"/>'
+            f'<rect x="{x+u}" y="{y+u}" width="{w-3*u}" height="{h-3*u}" fill="{DARK}"/>'
+            f'<rect x="{x+2*u}" y="{y+2*u}" width="{w-4*u}" height="{h-4*u}" fill="{face}"/></g>')
 
-CREEPER_FACE = [
-    "gGgggGgg",
-    "gggGgggg",
-    "gKKggKKg",
-    "gKKggKKg",
-    "gggKKggg",
-    "ggKKKKgg",
-    "ggKKKKgg",
-    "ggKggKgg",
-]
 
-def creeper(x, y, px=4):
-    pal = {'g': "#4CAF3A", 'G': "#6DC85A", 'K': "#111111"}
-    head = bitmap(CREEPER_FACE, x, y, px, pal)
-    body = ''.join(f'<rect x="{x+2*px + c*px}" y="{y+8*px + r*px}" width="{px}" height="{px}" fill="{rnd.choice(["#4CAF3A","#5BBE48","#3E9A2F","#6DC85A"])}"/>'
-                   for r in range(10) for c in range(4))
-    feet = ''.join(f'<rect x="{x + c*px}" y="{y+18*px + r*px}" width="{px}" height="{px}" fill="{rnd.choice(["#4CAF3A","#3E9A2F","#5BBE48"])}"/>'
-                   for r in range(4) for c in range(8) if not (c in (3, 4)))
-    return f'<g>{head}{body}{feet}</g>'
+def groove(x, y, w):
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="2" fill="{SHADOW}" shape-rendering="crispEdges"/>'
+            f'<rect x="{x}" y="{y+2}" width="{w}" height="2" fill="{HI}" shape-rendering="crispEdges"/>')
 
-def cloud(x, y, w, h):
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#FFFFFF"/>'
-            f'<rect x="{x+16}" y="{y-16}" width="{w-48}" height="16" fill="#FFFFFF"/>'
-            f'<rect x="{x}" y="{y+h}" width="{w}" height="6" fill="#E3E9F2"/>')
 
-# ---------- banner ----------
-def banner():
-    W, H = 1280, 360
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" shape-rendering="crispEdges">']
-    s.append('<style>'
-             '.c1{animation:drift 60s linear infinite}'
-             '.c2{animation:drift 90s linear infinite;animation-delay:-40s}'
-             '.c3{animation:drift 75s linear infinite;animation-delay:-20s}'
-             '@keyframes drift{from{transform:translateX(-400px)}to{transform:translateX(1400px)}}'
-             '.splash{transform-origin:1065px 102px;animation:pulse .9s ease-in-out infinite alternate}'
-             '@keyframes pulse{from{transform:rotate(-14deg) scale(1)}to{transform:rotate(-14deg) scale(1.08)}}'
-             '.blink{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}'
-             '</style>')
-    s.append(f'<defs>{DEFS}</defs>')
-    # stepped sky
-    sky = ["#6E9BF5", "#78A7FF", "#83B1FF", "#8FBAFF", "#9CC4FF", "#AACDFF", "#B8D6FF"]
-    band = 48
-    for i, col in enumerate(sky):
-        s.append(f'<rect x="0" y="{i*band}" width="{W}" height="{band+1}" fill="{col}"/>')
-    # sun
-    s.append('<rect x="236" y="28" width="72" height="72" fill="#FFF3B0" opacity=".45"/>'
-             '<rect x="248" y="40" width="48" height="48" fill="#FFFBE0"/>')
-    # clouds
-    s.append(f'<g class="c1">{cloud(0, 58, 176, 24)}</g>')
-    s.append(f'<g class="c2">{cloud(0, 120, 128, 20)}</g>')
-    s.append(f'<g class="c3">{cloud(0, 30, 96, 16)}</g>')
+def button(x, y, w, label, default=False, disabled=False, h=32):
+    s = []
+    if default:  # the default button gets an extra black frame
+        s.append(f'<rect x="{x-2}" y="{y-2}" width="{w+4}" height="{h+4}" fill="{DARK}"/>')
+    s.append(raised(x, y, w, h))
+    cx, cy = x + w / 2, y + h / 2 + 5
+    if disabled:  # embossed grey text
+        s.append(text(cx + 1, cy + 1, label, 14, "bold", HI, "middle"))
+        s.append(text(cx, cy, label, 14, "bold", SHADOW, "middle"))
+    else:
+        s.append(text(cx, cy, label, 14, "bold", DARK, "middle"))
+    return "".join(s)
 
-    # terrain
-    cols = W // 32
-    heights = [3, 3, 3, 4, 4, 4, 3, 3, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 3, 3, 4, 4, 4, 3, 3, 3, 4, 4, 3, 3]
-    ores = {(5, 0): "diamond", (12, 1): "gold", (21, 0): "redstone", (27, 0): "emerald", (34, 1): "diamond", (2, 1): "redstone", (17, 0): "gold"}
-    ground_top = {}
-    for c in range(cols):
-        h = heights[c]
-        top = H - h * 32
-        ground_top[c] = top
-        for r in range(h):
-            y = top + r * 32
-            if r == 0:
-                kind = "grass"
-            elif r == 1 and h >= 3:
-                kind = "dirt"
-            else:
-                kind = ores.get((c, h - 1 - r), "stone")
-            s.append(block(c * 32, y, kind))
-    # trees
-    for tc in (1,):
-        base = ground_top[tc]
-        for i in range(1, 5):
-            s.append(block(tc * 32, base - i * 32, "log"))
-        for dx in (-2, -1, 0, 1, 2):
-            for dy in (5, 4):
-                s.append(block((tc + dx) * 32, base - dy * 32 - 0, "leaves"))
-        for dx in (-1, 0, 1):
-            s.append(block((tc + dx) * 32, base - 6 * 32, "leaves"))
-        s.append(block(tc * 32, base - 7 * 32, "leaves"))
-    # creeper
-    s.append(creeper(35 * 32 + 8, ground_top[35] - 88, 4))
-    # flowers
-    for fc, col in ((9, "#FF5555"), (14, "#FFFF55"), (22, "#FF5555"), (25, "#FFFF55")):
-        x = fc * 32 + 12
-        y = ground_top[fc]
-        s.append(f'<rect x="{x+3}" y="{y-12}" width="2" height="12" fill="#2E7D1E"/><rect x="{x}" y="{y-18}" width="8" height="8" fill="{col}"/>')
 
-    # title
-    title = "HOUSSEIN"
-    px = 10
-    tw = text_width(title, px)
-    tx = (W - tw) // 2
-    # dark outline, stone-grey extrusion, white face
-    for dx, dy in ((-4, 0), (4, 0), (0, -4), (0, 4)):
-        s.append(text_rects(title, tx + dx, 64 + dy, px, "#1E1E1E"))
-    s.append(text_rects(title, tx + 6, 64 + 8, px, "#1E1E1E"))
-    s.append(text_rects(title, tx + 3, 64 + 4, px, "#6B6B6B"))
-    s.append(text_rects(title, tx, 64, px, "#F0F0F0"))
-    sub = "BUILDING THINGS ONE BLOCK AT A TIME"
-    px2 = 3
-    sx = (W - text_width(sub, px2)) // 2
-    s.append(mc_text(sub, sx, 168, px2, "#FFFFFF", "#3F3F3F"))
-    # splash text
-    splash = "ALSO TRY GIT PUSH!"
-    s.append(f'<g class="splash">{mc_text(splash, 905, 92, 3, "#FFFF55", "#3F3F15")}</g>')
+def caption_buttons(right, y):
+    """_ [] x, drawn as shapes so they do not depend on a font."""
+    bw, bh = 22, 20
+    a, b, c = right - 3 * bw - 2, right - 2 * bw - 2, right - bw
+    s = [raised(x, y, bw, bh, 1) for x in (a, b, c)]
+    s.append(f'<rect x="{a+6}" y="{y+13}" width="9" height="3" fill="{DARK}"/>')
+    s.append(f'<rect x="{b+5}" y="{y+4}" width="11" height="11" fill="none" stroke="{DARK}" stroke-width="2"/>'
+             f'<rect x="{b+5}" y="{y+4}" width="11" height="3" fill="{DARK}"/>')
+    s.append(f'<path d="M{c+6} {y+5}L{c+16} {y+15}M{c+16} {y+5}L{c+6} {y+15}" stroke="{DARK}" stroke-width="2.4"/>')
+    return "".join(s)
+
+
+def window(x, y, w, h, title, right_label=""):
+    """A raised dialog with an active navy title bar. Returns (svg, y below the title bar)."""
+    s = [raised(x, y, w, h)]
+    tx, ty, tw, th = x + 6, y + 6, w - 12, 30
+    s.append(f'<rect x="{tx}" y="{ty}" width="{tw}" height="{th}" fill="url(#tb)"/>')
+    s.append(image(tx + 5, ty + 4, 22, 22, FAVICON))
+    s.append(text(tx + 34, ty + 21, title, 15, "bold", HI))
+    if right_label:
+        s.append(text(tx + tw - 84, ty + 21, right_label, 13, "normal", LIGHT, "end"))
+    s.append(caption_buttons(tx + tw - 4, ty + 5))
+    return "".join(s), ty + th
+
+
+def page_header(top, heading, sub):
+    """White band of an interior wizard page: heading, subtitle, avatar icon, groove."""
+    return (f'<rect x="6" y="{top+2}" width="{W-12}" height="78" fill="{HI}"/>'
+            + text(26, top + 33, heading, 22, "900") + text(26, top + 59, sub, 14, "normal", INK2)
+            + image(W - 78, top + 11, 58, 58, AVATAR) + groove(6, top + 80, W - 12))
+
+
+# ---------- 1. header: the Welcome dialog ----------
+def header():
+    H = 448
+    s = [svg_open(W, H), f'<rect width="{W}" height="{H}" fill="{TEAL}"/>']
+    wx, wy, ww, wh = 20, 18, W - 40, H - 36
+    s.append(f'<rect x="{wx+8}" y="{wy+8}" width="{ww}" height="{wh}" fill="#000" opacity=".35"/>')
+    win, top = window(wx, wy, ww, wh, "Houssein Setup")
+    s.append(win)
+    by = top + 4
+    s.append(banner_column(wx + 6, by, wy + wh - 6 - by))
+    cx = wx + 6 + 96 + 26
+    s.append(text(cx, top + 52, "Welcome to the Houssein", 32, "900"))
+    s.append(text(cx, top + 90, "Elyatim Setup Wizard", 32, "900"))
+    lead = ["This program will install Houssein Elyatim,",
+            "a computer engineering student at ENSI,",
+            "Universit\u00e9 de la Manouba, Tunisia, on your team.",
+            "He builds systems that connect hardware,",
+            "servers and people."]
+    for i, line in enumerate(lead):
+        s.append(text(cx, top + 132 + i * 24, line, 17))
+    s.append(text(cx, top + 270, "It is strongly recommended that you close all other", 13, "normal", INK2))
+    s.append(text(cx, top + 288, "candidates' tabs before continuing.", 13, "normal", INK2))
+    ax, ay = wx + ww - 222, top + 38
+    s.append(sunken(ax, ay, 196, 196, 2, "#ffffe1"))
+    s.append(image(ax + 14, ay + 14, 168, 168, AVATAR))
+    s.append(text(ax + 98, ay + 218, "Tip: boop the developer.", 12, "normal", INK2, "middle"))
+    gy = wy + wh - 62
+    s.append(groove(cx, gy, wx + ww - 22 - cx))
+    right = wx + ww - 22
+    s.append(button(right - 92, gy + 16, 92, "Cancel"))
+    s.append(button(right - 92 - 12 - 92, gy + 16, 92, "Next >", default=True))
+    s.append(button(right - 92 - 12 - 92 - 4 - 92, gy + 16, 92, "< Back", disabled=True))
     s.append('</svg>')
-    return ''.join(s)
+    return "".join(s)
 
-# ---------- hotbar HUD ----------
-HEART = [
-    ".KK.KK.",
-    "KRRKRRK",
-    "KRWRRRK",
-    "KRRRRRK",
-    ".KRRRK.",
-    "..KRK..",
-    "...K...",
-]
-DRUM = [
-    "....KKK",
-    "...KMMK",
-    "..KMMMK",
-    ".KMMMK.",
-    "KBKKK..",
-    "KWK....",
-    ".K.....",
-]
 
+# ---------- 2. step headers (interior wizard pages) ----------
+def step_header(step, heading, sub):
+    H = 124
+    s = [svg_open(W, H)]
+    win, top = window(0, 0, W, H, "Houssein Setup", step)
+    s.append(win)
+    s.append(page_header(top, heading, sub))
+    s.append('</svg>')
+    return "".join(s)
+
+
+# ---------- 3. Installing: skills dialog with a block progress bar ----------
 def load_icon(name, prefix):
     raw = open(os.path.join(ICONS, f"{name}.svg")).read()
     raw = re.sub(r'<\?xml[^>]*>', '', raw)
     raw = re.sub(r'id="([^"]+)"', lambda m: f'id="{prefix}{m.group(1)}"', raw)
     raw = re.sub(r'url\(#([^)]+)\)', lambda m: f'url(#{prefix}{m.group(1)})', raw)
     raw = re.sub(r'href="#([^"]+)"', lambda m: f'href="#{prefix}{m.group(1)}"', raw)
-    # strip outer width/height so we can size it
-    raw = re.sub(r'^\s*<svg width="48" height="48"', '<svg', raw.strip(), count=1)
-    return raw
+    raw = re.sub(r'^\s*<svg[^>]*>', '', raw.strip(), count=1)
+    return raw[:-len('</svg>')] if raw.endswith('</svg>') else raw
 
-ITEMS = [("py", "PYTHON"), ("cs", "C#"), ("cpp", "C++"), ("ts", "TYPESCRIPT"), ("js", "JAVASCRIPT"),
-         ("html", "HTML"), ("css", "CSS"), ("postgres", "SQL"), ("git", "GIT")]
 
-INVENTORY = [
-    # frameworks
-    ("nestjs", "NESTJS"), ("dotnet", ".NET"), ("fastapi", "FASTAPI"), ("django", "DJANGO"), ("nextjs", "NEXT.JS"),
-    ("react", "REACT / REACT NATIVE"), ("express", "EXPRESS"), ("tailwind", "TAILWIND CSS"), ("threejs", "THREE.JS"),
-    # cloud, devops, data
-    ("aws", "AWS"), ("docker", "DOCKER"), ("kubernetes", "KUBERNETES"), ("githubactions", "GITHUB ACTIONS"),
-    ("prometheus", "PROMETHEUS"), ("grafana", "GRAFANA"), ("postgres", "POSTGRESQL"), ("mongodb", "MONGODB"), ("redis", "REDIS"),
-    # messaging & tools
-    ("rabbitmq", "RABBITMQ"), ("github", "GITHUB"), ("vercel", "VERCEL"), ("figma", "FIGMA"), ("postman", "POSTMAN"),
-    ("ps", "PHOTOSHOP"),
+# Same skills as the previous profile (hotbar + inventory), grouped into folders.
+SKILLS = [
+    ("Languages", [("py", "Python"), ("cs", "C#"), ("cpp", "C++"), ("ts", "TypeScript"), ("js", "JavaScript"),
+                   ("html", "HTML"), ("css", "CSS"), ("postgres", "SQL"), ("git", "Git")]),
+    ("Frameworks", [("nestjs", "NestJS"), ("dotnet", ".NET"), ("fastapi", "FastAPI"), ("django", "Django"),
+                    ("nextjs", "Next.js"), ("react", "React / React Native"), ("express", "Express"),
+                    ("tailwind", "Tailwind CSS"), ("threejs", "Three.js")]),
+    ("Cloud, DevOps, Data", [("aws", "AWS"), ("docker", "Docker"), ("kubernetes", "Kubernetes"),
+                             ("githubactions", "GitHub Actions"), ("prometheus", "Prometheus"), ("grafana", "Grafana"),
+                             ("postgres", "PostgreSQL"), ("mongodb", "MongoDB"), ("redis", "Redis")]),
+    ("Messaging, Tools", [("rabbitmq", "RabbitMQ"), ("github", "GitHub"), ("vercel", "Vercel"), ("figma", "Figma"),
+                          ("postman", "Postman"), ("ps", "Photoshop")]),
 ]
 
-def hotbar(level):
-    slot = 44
-    bw = slot * 9 + 4
-    W = 560
-    ox = (W - bw) // 2
-    H = 172
-    bar_y = 118
-    period = 2 * len(ITEMS)
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" shape-rendering="crispEdges">']
-    s.append('<style>'
-             '.it{opacity:0;animation:sel %ds steps(1) infinite}'
-             '@keyframes sel{0%%{opacity:1}%.3f%%{opacity:0}100%%{opacity:0}}'
-             '.hb{animation:beat 1.2s steps(1) infinite}@keyframes beat{0%%{transform:translateY(0)}10%%{transform:translateY(-2px)}20%%{transform:translateY(0)}}'
-             '</style>' % (period, 100 / len(ITEMS)))
-    # hotbar frame
-    s.append(f'<rect x="{ox-2}" y="{bar_y-2}" width="{bw+4}" height="{slot+8}" fill="#000000"/>')
-    s.append(f'<rect x="{ox}" y="{bar_y}" width="{bw}" height="{slot+4}" fill="#8B8B8B"/>')
-    for i, (key, name) in enumerate(ITEMS):
-        x = ox + 2 + i * slot
-        s.append(f'<rect x="{x}" y="{bar_y+2}" width="{slot}" height="{slot}" fill="#373737"/>'
-                 f'<rect x="{x+2}" y="{bar_y+4}" width="{slot-2}" height="{slot-2}" fill="#FFFFFF" opacity=".25"/>'
-                 f'<rect x="{x+2}" y="{bar_y+4}" width="{slot-4}" height="{slot-4}" fill="#8B8B8B"/>')
-        s.append(f'<svg x="{x+6}" y="{bar_y+8}" width="{slot-12}" height="{slot-12}" viewBox="0 0 256 256" shape-rendering="auto">'
-                 + re.sub(r'^<svg[^>]*>', '', load_icon(key, f"i{i}_"))[:-len('</svg>')] + '</svg>')
-    # animated selector + item name
-    for i, (key, name) in enumerate(ITEMS):
-        x = ox + 2 + i * slot
-        delay = -((period - 2 * i) % period)
-        st = f'style="animation-delay:{delay}s"'
-        sel = (f'<rect x="{x-4}" y="{bar_y-2}" width="{slot+8}" height="{slot+8}" fill="none" stroke="#000" stroke-width="2"/>'
-               f'<rect x="{x-2}" y="{bar_y}" width="{slot+4}" height="{slot+4}" fill="none" stroke="#FFFFFF" stroke-width="4"/>')
-        nx = (W - text_width(name, 3)) // 2
-        label = mc_text(name, nx, 6, 3, "#FFFFFF", "#3F3F3F")
-        s.append(f'<g class="it" {st}>{sel}{label}</g>')
-    # XP bar
-    xp_y = bar_y - 20
-    s.append(f'<rect x="{ox}" y="{xp_y}" width="{bw}" height="10" fill="#000000"/>')
-    s.append(f'<rect x="{ox+2}" y="{xp_y+2}" width="{bw-4}" height="6" fill="#2A2A2A"/>')
-    s.append(f'<rect x="{ox+2}" y="{xp_y+2}" width="{int((bw-4)*0.68)}" height="6" fill="#80FF20"/>')
-    s.append(f'<rect x="{ox+2}" y="{xp_y+2}" width="{int((bw-4)*0.68)}" height="2" fill="#C8FF8F"/>')
-    lv = str(level)
-    lx = (W - text_width(lv, 3)) // 2
-    ly = xp_y - 16
-    lvl = (''.join(text_rects(lv, lx + dx, ly + dy, 3, "#000000") for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3)))
-           + text_rects(lv, lx, ly, 3, "#80FF20"))
-    s.append(lvl)
-    # hearts (left) & hunger (right)
-    hy = xp_y - 44
-    hp = {'K': "#000000", 'R': "#E21B1B", 'W': "#FFFFFF"}
-    for i in range(10):
-        s.append(f'<g class="hb" style="animation-delay:{-i*0.05:.2f}s">{bitmap(HEART, ox + i*18, hy, 2.5, hp)}</g>')
-    dp = {'K': "#000000", 'M': "#B5502A", 'B': "#E8D4A6", 'W': "#FFFFFF"}
-    for i in range(10):
-        s.append(bitmap(DRUM, ox + bw - 18 - i*18, hy, 2.5, dp))
+
+def folder_icon(x, y):
+    return (f'<path d="M{x} {y+2}h7l2 2h9v12H{x}z" fill="{FOLDER}" stroke="{DARK}" stroke-width="1"/>'
+            f'<path d="M{x} {y+6}h18" stroke="#b8901a" stroke-width="1"/>')
+
+
+def installing():
+    BLOCKS, ROW, STEP = 30, 30, 0.35
+    rows = max(len(items) for _, items in SKILLS)
+    def slug(name):
+        name = name.lower().replace("c#", "csharp").replace("c++", "cpp").replace(".net", "dotnet")
+        return re.sub(r'[^a-z0-9]+', '_', name).strip('_')
+    files = [f"{g.split(',')[0].lower()}\\{slug(n)}.dll" for g, items in SKILLS for _, n in items]
+    n = len(files)
+    period = (n + 4) * STEP          # the last 4 steps show "complete"
+    end = 100 * n / (n + 4)
+    top = 36  # bottom of the title bar, see window()
+    bx, by, bw, bh = 20, top + 132, W - 40 - 66, 30
+    # Static state (what non-animating viewers show) is "complete". On GitHub the CSS
+    # replays the copy: one file name per step while a cover slides off the blocks.
+    css = ('<style>'
+           f'.f{{opacity:0;animation:cur {period:.2f}s steps(1) infinite}}'
+           f'@keyframes cur{{0%{{opacity:1}}{100/(n+4):.3f}%{{opacity:0}}100%{{opacity:0}}}}'
+           f'.done{{animation:done {period:.2f}s steps(1) infinite}}'
+           f'@keyframes done{{0%{{opacity:0}}{end:.3f}%{{opacity:1}}100%{{opacity:1}}}}'
+           f'.cover{{transform:translateX({bw}px);animation:wipe {period:.2f}s steps({BLOCKS},end) infinite}}'
+           f'@keyframes wipe{{0%{{transform:translateX(0)}}{end:.3f}%{{transform:translateX({bw}px)}}100%{{transform:translateX({bw}px)}}}}'
+           '</style>')
+    H = 236 + 54 + rows * ROW + 72
+    s = [svg_open(W, H), css, f'<defs><clipPath id="bar"><rect x="{bx+4}" y="{by+4}" width="{bw-8}" height="{bh-8}"/></clipPath></defs>']
+    win, top = window(0, 0, W, H, "Houssein Setup", "Step 3 of 4")
+    s.append(win)
+    s.append(page_header(top, "Installing", "Please wait while Setup copies Houssein's skills to your team."))
+    py = by - 28
+    s.append(f'<g class="done">{text(22, py + 14, "Installation complete. 0 errors, 2 warnings (both were jokes).", 14, "bold")}'
+             f'{text(W - 22, by + 21, "100%", 16, "bold", DARK, "end")}</g>')
+    for i, f in enumerate(files):
+        s.append(f'<g class="f" style="animation-delay:{i*STEP - period:.2f}s">'
+                 f'<rect x="20" y="{py-4}" width="600" height="24" fill="{FACE}"/>{text(22, py + 14, "Copying " + f, 14, "bold")}</g>')
+    s.append(sunken(bx, by, bw, bh))
+    cell = (bw - 8) / BLOCKS
+    for i in range(BLOCKS):
+        s.append(f'<rect x="{bx+5+i*cell:.1f}" y="{by+5}" width="{cell-2:.1f}" height="{bh-10}" fill="{NAVY}" shape-rendering="crispEdges"/>')
+    s.append(f'<g clip-path="url(#bar)"><rect class="cover" x="{bx+4}" y="{by+4}" width="{bw-8}" height="{bh-8}" fill="{HI}"/></g>')
+    ly = by + bh + 18
+    lh = 50 + rows * ROW
+    s.append(sunken(20, ly, W - 40, lh))
+    colw = (W - 40 - 16) / len(SKILLS)
+    k = 0
+    for gi, (group, items) in enumerate(SKILLS):
+        x = round(34 + gi * colw)
+        s.append(folder_icon(x, ly + 14))
+        s.append(text(x + 26, ly + 30, group, 15, "bold"))
+        for ri, (key, name) in enumerate(items):
+            y = ly + 46 + ri * ROW
+            s.append(f'<svg x="{x+4}" y="{y}" width="20" height="20" viewBox="0 0 256 256">{load_icon(key, f"i{k}_")}</svg>')
+            s.append(text(x + 32, y + 15, name, 14))
+            k += 1
+    gy = ly + lh + 16
+    s.append(text(22, gy + 22, "Bored while it installs? Whack.exe ships with the full version.", 13, "normal", INK2))
+    s.append(button(W - 22 - 92, gy + 4, 92, "Next >", default=True))
+    s.append(button(W - 22 - 92 - 10 - 92, gy + 4, 92, "< Back"))
     s.append('</svg>')
-    return ''.join(s)
+    return "".join(s)
 
-# ---------- advancement toast ----------
-DIAMOND = [
-    "...KKKK...",
-    "..KCCWCK..",
-    ".KCWCCCCK.",
-    "KCCCCCCDDK",
-    ".KDCCCDDK.",
-    "..KDCCDK..",
-    "...KDDK...",
-    "....KK....",
-]
-PICK = [
-    ".KKKKKK...",
-    "KCCCCCCK..",
-    ".KKKKBCCK.",
-    "....KBKCK.",
-    "...KBK.KCK",
-    "..KBK...KK",
-    ".KBK......",
-    "KBK.......",
-]
-ICON_PAL = {'K': "#0C1F21", 'C': "#4AEDD9", 'W': "#D5FFF6", 'D': "#1BA8A1", 'B': "#6B4A2B"}
 
-def toast(kind, head, line, icon):
-    W, H = 82 + max(text_width(head, 2.5), text_width(line, 2.5)) + 28, 84
-    W = int(W)
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" shape-rendering="crispEdges">']
-    s.append('<g>')
-    s.append(f'<rect x="4" y="4" width="{W-8}" height="{H-8}" fill="#212121"/>'
-             f'<rect x="0" y="8" width="{W}" height="{H-16}" fill="#212121"/>'
-             f'<rect x="8" y="8" width="{W-16}" height="{H-16}" fill="#000000" opacity=".25"/>'
-             f'<rect x="8" y="8" width="{W-16}" height="2" fill="#555555"/>')
-    s.append(bitmap(icon, 20, 20, 4.4, ICON_PAL))
-    s.append(mc_text(head, 82, 22, 2.5, "#FFFF55" if kind != "challenge" else "#FF55FF", "#3F3F15"))
-    s.append(mc_text(line, 82, 48, 2.5, "#FFFFFF", "#3F3F3F"))
-    s.append('</g></svg>')
-    return ''.join(s)
-
-# ---------- grass divider ----------
-def divider():
-    W, H = 1280, 32
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" shape-rendering="crispEdges"><defs>{DEFS}</defs>']
-    for c in range(W // 32):
-        s.append(block(c * 32, 0, "grass"))
+# ---------- 4. Setup Log message box (contributions figure) ----------
+def message_box(level):
+    H, BW = 156, 540
+    x0 = 0
+    s = [svg_open(BW, H)]
+    win, top = window(x0, 0, BW, H, "Setup Log")
+    s.append(win)
+    ix, iy = x0 + 24, top + 18
+    s.append(f'<circle cx="{ix+20}" cy="{iy+20}" r="19" fill="{HI}" stroke="{DARK}" stroke-width="2"/>'
+             f'<rect x="{ix+17}" y="{iy+17}" width="6" height="14" fill="{NAVY}"/>'
+             f'<rect x="{ix+17}" y="{iy+8}" width="6" height="6" fill="{NAVY}"/>')
+    s.append(text(ix + 60, top + 36, f"Setup found {level} contributions this year.", 16, "bold"))
+    s.append(text(ix + 60, top + 58, "No files were harmed. Some were refactored.", 14))
+    s.append(button(x0 + BW // 2 - 46, H - 48, 92, "OK", default=True))
     s.append('</svg>')
-    return ''.join(s)
+    return "".join(s)
 
-def section(title):
-    px = 4
-    W = text_width(title, px) + 48
-    H = 56
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" shape-rendering="crispEdges">']
-    # sign-like plank
-    s.append(f'<rect x="0" y="0" width="{W}" height="{H}" fill="#2B1D0E"/><rect x="4" y="4" width="{W-8}" height="{H-8}" fill="#A0784A"/>'
-             f'<rect x="4" y="18" width="{W-8}" height="2" fill="#8A6438"/><rect x="4" y="36" width="{W-8}" height="2" fill="#8A6438"/>')
-    s.append(mc_text(title, 24, 14, px, "#FFFFFF", "#3F2A14"))
+
+# ---------- 5. Finish dialog ----------
+def finish():
+    H = 286
+    s = [svg_open(W, H)]
+    win, top = window(0, 0, W, H, "Houssein Setup", "Step 4 of 4")
+    s.append(win)
+    s.append(banner_column(6, top + 4, H - 6 - top - 4))
+    cx = 6 + 96 + 26
+    s.append(text(cx, top + 50, "Completing the Houssein Setup Wizard", 28, "900"))
+    lines = ["Setup has finished installing Houssein Elyatim. He is looking for",
+             "an internship or a final-year project (PFE).",
+             "",
+             "To launch Houssein, contact him. He answers faster than this installer."]
+    for i, line in enumerate(lines):
+        s.append(text(cx, top + 92 + i * 24, line, 16))
+    s.append(groove(cx, top + 196, W - 22 - cx))
+    s.append(text(cx, top + 228, "The launch buttons are just below this window. They are real links.", 13, "normal", INK2))
     s.append('</svg>')
-    return ''.join(s)
+    return "".join(s)
 
 
-def inventory():
-    slot = 44
-    cols, rows = 9, 3
-    pad = 16
-    gw = cols * slot
-    W = gw + 2 * pad
-    top = 44
-    H = top + rows * slot + pad
-    step = 1.6
-    period = step * len(INVENTORY)
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H+70}" width="{W}" height="{H+70}" shape-rendering="crispEdges">']
-    s.append('<style>.tt{opacity:0;animation:tt %.1fs steps(1) infinite}'
-             '@keyframes tt{0%%{opacity:1}%.3f%%{opacity:0}100%%{opacity:0}}</style>' % (period, 100 / len(INVENTORY)))
-    # panel with bevel
-    s.append(f'<rect x="2" y="0" width="{W-4}" height="{H}" fill="#000"/><rect x="0" y="2" width="{W}" height="{H-4}" fill="#000"/>'
-             f'<rect x="2" y="2" width="{W-4}" height="{H-4}" fill="#C6C6C6"/>'
-             f'<rect x="2" y="2" width="{W-6}" height="4" fill="#FFFFFF"/><rect x="2" y="2" width="4" height="{H-6}" fill="#FFFFFF"/>'
-             f'<rect x="4" y="{H-6}" width="{W-6}" height="4" fill="#555555"/><rect x="{W-6}" y="4" width="4" height="{H-6}" fill="#555555"/>')
-    s.append(text_rects("SKILLS INVENTORY", pad + 2, 16, 2.5, "#3F3F3F"))
-    for r in range(rows):
-        for c in range(cols):
-            x, y = pad + c * slot, top + r * slot
-            s.append(f'<rect x="{x}" y="{y}" width="{slot}" height="{slot}" fill="#FFFFFF"/>'
-                     f'<rect x="{x}" y="{y}" width="{slot-2}" height="{slot-2}" fill="#373737"/>'
-                     f'<rect x="{x+2}" y="{y+2}" width="{slot-4}" height="{slot-4}" fill="#8B8B8B"/>')
-    for i, (key, name) in enumerate(INVENTORY):
-        x, y = pad + (i % cols) * slot, top + (i // cols) * slot
-        s.append(f'<svg x="{x+6}" y="{y+6}" width="{slot-12}" height="{slot-12}" viewBox="0 0 256 256" shape-rendering="auto">'
-                 + re.sub(r'^<svg[^>]*>', '', load_icon(key, f"v{i}_"))[:-len('</svg>')] + '</svg>')
-    # hover highlight + tooltip cycling through items
-    for i, (key, name) in enumerate(INVENTORY):
-        x, y = pad + (i % cols) * slot, top + (i // cols) * slot
-        delay = -((period - step * i) % period)
-        tw = text_width(name, 2.5) + 20
-        tx = min(max(x + slot // 2 - tw // 2, 0), W - tw)
-        ty = y + slot + 6
-        if ty + 34 > H + 70:
-            ty = y - 40
-        tip = (f'<rect x="{x+2}" y="{y+2}" width="{slot-4}" height="{slot-4}" fill="#FFFFFF" opacity=".45"/>'
-               f'<rect x="{tx+2}" y="{ty}" width="{tw-4}" height="34" fill="#100010" opacity=".95"/>'
-               f'<rect x="{tx}" y="{ty+2}" width="{tw}" height="30" fill="#100010" opacity=".95"/>'
-               f'<rect x="{tx+4}" y="{ty+4}" width="{tw-8}" height="26" fill="none" stroke="#2D0A63" stroke-width="2"/>'
-               + mc_text(name, tx + 10, ty + 9, 2.5, "#FFFFFF", "#3F3F3F"))
-        s.append(f'<g class="tt" style="animation-delay:{delay:.1f}s">{tip}</g>')
+# ---------- 6. launch buttons (each one is its own linked image) ----------
+def launch_button(kind, label, small):
+    w, h = 252, 64
+    s = [svg_open(w, h), raised(0, 0, w, h)]
+    x, y = 16, 18
+    if kind == "mail":
+        s.append(f'<rect x="{x}" y="{y+3}" width="28" height="22" fill="{HI}" stroke="{DARK}" stroke-width="2"/>'
+                 f'<path d="M{x} {y+3}l14 12 14-12" fill="none" stroke="{DARK}" stroke-width="2"/>')
+    elif kind == "linkedin":
+        s.append(f'<rect x="{x}" y="{y}" width="28" height="28" fill="{NAVY}"/>'
+                 + text(x + 14, y + 22, "in", 19, "bold", HI, "middle"))
+    else:
+        s.append(f'<svg x="{x}" y="{y}" width="28" height="28" viewBox="0 0 256 256">{load_icon("github", "gh_")}</svg>')
+    s.append(text(x + 42, 29, label, 16, "bold"))
+    s.append(text(x + 42, 48, small, 13, "normal", INK2))
     s.append('</svg>')
-    return ''.join(s)
+    return "".join(s)
 
-level = int(os.environ.get("LEVEL", "677"))
+
+# ---------- 7. taskbar footer ----------
+def taskbar():
+    H = 48
+    s = [svg_open(W, H), f'<rect width="{W}" height="{H}" fill="{FACE}"/>',
+         f'<rect width="{W}" height="2" fill="{LIGHT}"/><rect y="2" width="{W}" height="2" fill="{HI}"/>']
+    s.append(raised(4, 8, 104, 34))
+    s.append(image(12, 11, 28, 28, FAVICON))
+    s.append(text(46, 31, "Start", 17, "bold"))
+    s.append(f'<rect x="116" y="8" width="2" height="34" fill="{SHADOW}"/><rect x="118" y="8" width="2" height="34" fill="{HI}"/>')
+    s.append(sunken(128, 8, 230, 34, 2, "#e8e8e8"))  # the active task is pressed in
+    s.append(image(136, 14, 22, 22, FAVICON))
+    s.append(text(166, 31, "Houssein Setup", 15, "bold"))
+    s.append(sunken(W - 170, 8, 166, 34, 1, FACE))
+    s.append(text(W - 87, 30, "PFE o'clock", 15, "bold", DARK, "middle"))
+    s.append('</svg>')
+    return "".join(s)
+
+
+level = int(os.environ.get("LEVEL", "677"))  # contributions figure, as already published
 files = {
-    "banner.svg": banner(),
-    "hotbar.svg": hotbar(level),
-    "inventory.svg": inventory(),
-    "advancement.svg": toast("goal", "ACHIEVEMENT GET!", f"{level} CONTRIBUTIONS THIS YEAR", PICK),
-    "advancement-diamonds.svg": toast("task", "ADVANCEMENT MADE!", "DIAMONDS! SHIP A PROJECT", DIAMOND),
-    "divider.svg": divider(),
-    "sec-about.svg": section("ABOUT ME"),
-    "sec-inventory.svg": section("INVENTORY"),
-    "sec-chest.svg": section("LOOT CHEST"),
-    "sec-stats.svg": section("STATS"),
+    "header.svg": header(),
+    "step-license.svg": step_header("Step 1 of 4", "License Agreement",
+                                    "Please read the following license agreement. Scrolling counts as reading."),
+    "step-components.svg": step_header("Step 2 of 4", "Select Components",
+                                       "Select the components you want to install. All of them are recommended."),
+    "installing.svg": installing(),
+    "setup-log.svg": message_box(level),
+    "finish.svg": finish(),
+    "btn-email.svg": launch_button("mail", "Email", "houssein.elyatim@ensi-uma.tn"),
+    "btn-linkedin.svg": launch_button("linkedin", "LinkedIn", "houssein-elyatim"),
+    "btn-github.svg": launch_button("github", "GitHub", "housseinelyatim-exe"),
+    "taskbar.svg": taskbar(),
 }
 for name, data in files.items():
     with open(os.path.join(OUT, name), "w") as f:
         f.write(data)
-    print(name, len(data))
+    print(f"{name:22} {len(data):>7} bytes")
