@@ -138,13 +138,13 @@ def header():
     s.append(text(cx, top + 90, "Elyatim Setup Wizard", 32, "900"))
     lead = ["This program will install Houssein Elyatim,",
             "a computer engineering student at ENSI,",
-            "Universit\u00e9 de la Manouba, Tunisia, on your team.",
+            "Universit\u00e9 de la Manouba, Tunisia, on your computer.",
             "He builds systems that connect hardware,",
             "servers and people."]
     for i, line in enumerate(lead):
         s.append(text(cx, top + 132 + i * 24, line, 17))
     s.append(text(cx, top + 270, "It is strongly recommended that you close all other", 13, "normal", INK2))
-    s.append(text(cx, top + 288, "candidates' tabs before continuing.", 13, "normal", INK2))
+    s.append(text(cx, top + 288, "portfolio tabs before continuing.", 13, "normal", INK2))
     ax, ay = wx + ww - 222, top + 38
     s.append(sunken(ax, ay, 196, 196, 2, "#ffffe1"))
     s.append(image(ax + 14, ay + 14, 168, 168, AVATAR))
@@ -227,7 +227,7 @@ def installing():
     s = [svg_open(W, H), css, f'<defs><clipPath id="bar"><rect x="{bx+4}" y="{by+4}" width="{bw-8}" height="{bh-8}"/></clipPath></defs>']
     win, top = window(0, 0, W, H, "Houssein Setup", "Step 3 of 4")
     s.append(win)
-    s.append(page_header(top, "Installing", "Please wait while Setup copies Houssein's skills to your team."))
+    s.append(page_header(top, "Installing", "Please wait while Setup copies Houssein's skills to your computer."))
     py = by - 28
     s.append(f'<g class="done">{text(22, py + 14, "Installation complete. 0 errors, 2 warnings (both were jokes).", 14, "bold")}'
              f'{text(W - 22, by + 21, "100%", 16, "bold", DARK, "end")}</g>')
@@ -288,10 +288,10 @@ def finish():
     s.append(banner_column(6, top + 4, H - 6 - top - 4))
     cx = 6 + 96 + 26
     s.append(text(cx, top + 50, "Completing the Houssein Setup Wizard", 28, "900"))
-    lines = ["Setup has finished installing Houssein Elyatim. He is looking for",
-             "an internship or a final-year project (PFE).",
+    lines = ["Setup has finished installing Houssein Elyatim.",
+             "He is now fully installed in your browser.",
              "",
-             "To launch Houssein, contact him. He answers faster than this installer."]
+             "To launch Houssein, say hello. He answers faster than this installer."]
     for i, line in enumerate(lines):
         s.append(text(cx, top + 92 + i * 24, line, 16))
     s.append(groove(cx, top + 196, W - 22 - cx))
@@ -332,7 +332,7 @@ def taskbar():
     s.append(image(136, 14, 22, 22, FAVICON))
     s.append(text(166, 31, "Houssein Setup", 15, "bold"))
     s.append(sunken(W - 170, 8, 166, 34, 1, FACE))
-    s.append(text(W - 87, 30, "PFE o'clock", 15, "bold", DARK, "middle"))
+    s.append(text(W - 87, 30, "coffee o'clock", 15, "bold", DARK, "middle"))
     s.append('</svg>')
     return "".join(s)
 
